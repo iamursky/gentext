@@ -1,9 +1,16 @@
 import shuffle from "knuth-shuffle-seeded";
 
+import adjectives from "./data/adjectives.json" with { type: "json" };
+import adverbs from "./data/adverbs.json" with { type: "json" };
+import functionWords from "./data/function-words.json" with { type: "json" };
 import nouns from "./data/nouns.json" with { type: "json" };
+import order from "./data/order.json" with { type: "json" };
 import verbs from "./data/verbs.json" with { type: "json" };
 
-export type TTextGenerationType = "nouns" | "verbs" | "nouns-and-verbs";
+export type TTextGenerationType = "nouns" | "verbs" | "nouns-and-verbs" | "all";
+
+/** Every word of the dictionary, most frequent first. */
+const allWords = mergeByFrequency();
 
 /** Total number of nouns in the built-in dictionary. */
 export const MAX_NOUNS = nouns.length;
@@ -11,8 +18,11 @@ export const MAX_NOUNS = nouns.length;
 /** Total number of verbs in the built-in dictionary. */
 export const MAX_VERBS = verbs.length;
 
-/** Total number of words (nouns + verbs) in the built-in dictionary. */
+/** Total number of nouns and verbs in the built-in dictionary. */
 export const MAX_WORDS = MAX_NOUNS + MAX_VERBS;
+
+/** Total number of words of all types, available when `type` is `"all"`. */
+export const MAX_ALL_WORDS = allWords.length;
 
 /**
  * Options for {@link gentext}.
@@ -20,6 +30,10 @@ export const MAX_WORDS = MAX_NOUNS + MAX_VERBS;
 export interface ITextGenerationOptions {
   /**
    * Which word types to include in the generated text.
+   *
+   * `"all"` adds adjectives, adverbs and function words such as "the" and
+   * "with". The types mix the way they do in real texts: the pool is the most
+   * frequent words of any type.
    *
    * @defaultValue "nouns-and-verbs"
    */
@@ -29,8 +43,8 @@ export interface ITextGenerationOptions {
    * Number of words to return.
    *
    * Capped at the size of the available pool: {@link MAX_NOUNS} for `"nouns"`,
-   * {@link MAX_VERBS} for `"verbs"`, or {@link MAX_WORDS} for
-   * `"nouns-and-verbs"`.
+   * {@link MAX_VERBS} for `"verbs"`, {@link MAX_WORDS} for
+   * `"nouns-and-verbs"`, or {@link MAX_ALL_WORDS} for `"all"`.
    *
    * @defaultValue 25
    */
@@ -83,7 +97,7 @@ export interface ITextGenerationOptions {
 /**
  * Generate a string of random English words suitable for typing practice.
  *
- * Words are drawn from built-in noun and verb dictionaries, shuffled, and
+ * Words are drawn from the built-in dictionary, shuffled, and
  * joined with spaces.
  *
  * @example
@@ -96,6 +110,9 @@ export interface ITextGenerationOptions {
  *
  * // 40 words, 80 % nouns
  * gentext({ numberOfWords: 40, nounToVerbRatio: 0.8 });
+ *
+ * // 25 words of any type, from the 5 % most common
+ * gentext({ type: "all", frequencyThreshold: 0.95 });
  *
  * // 25 words, skipping specific words
  * gentext({ excludeWords: ["the", "run", "make"] });
@@ -111,7 +128,7 @@ export interface ITextGenerationOptions {
   excludeWords = [],
   ngrams = [],
 }: ITextGenerationOptions = {}): string {
-  const totalAvailable = nouns.length + verbs.length;
+  const totalAvailable = type === "all" ? allWords.length : nouns.length + verbs.length;
   const skipSet = new Set(excludeWords);
   const pool: string[] = [];
 
@@ -129,6 +146,8 @@ export interface ITextGenerationOptions {
     pool.push(...nouns.slice(0, Math.min(poolSize, nouns.length)));
   } else if (type === "verbs") {
     pool.push(...verbs.slice(0, Math.min(poolSize, verbs.length)));
+  } else if (type === "all") {
+    pool.push(...allWords.slice(0, poolSize));
   }
 
   const filtered = pool.filter((w) => !skipSet.has(w));
@@ -146,6 +165,11 @@ export interface ITextGenerationOptions {
     }
     if (type === "nouns-and-verbs" || type === "verbs") {
       for (const w of verbs) {
+        if (!poolSet.has(w) && !skipSet.has(w)) backfill.push(w);
+      }
+    }
+    if (type === "all") {
+      for (const w of allWords) {
         if (!poolSet.has(w) && !skipSet.has(w)) backfill.push(w);
       }
     }
@@ -184,4 +208,17 @@ export interface ITextGenerationOptions {
   }
 
   return shuffle(selected).slice(0, actualCount).join(" ");
+}
+
+/** `order` has one letter per word that says which list the word comes from. */
+function mergeByFrequency(): string[] {
+  const lists: Record<string, Iterator<string>> = {
+    n: nouns.values(),
+    v: verbs.values(),
+    a: adjectives.values(),
+    d: adverbs.values(),
+    f: functionWords.values(),
+  };
+
+  return Array.from(order, (letter) => lists[letter]!.next().value as string);
 }

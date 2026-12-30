@@ -8,7 +8,7 @@ Word frequencies come from the [Google Books Ngram Viewer](https://books.google.
 
 ## Open English WordNet
 
-The list of nouns and verbs comes from [Open English WordNet](https://en-word.net/) 2025 by the Open English WordNet team, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is derived from Princeton WordNet:
+The list of nouns, verbs, adjectives and adverbs comes from [Open English WordNet](https://en-word.net/) 2025 by the Open English WordNet team, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is derived from Princeton WordNet:
 
 ```
 This software and database is being provided to you, the LICENSEE, by

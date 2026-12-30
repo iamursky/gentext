@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import adjectives from "./data/adjectives.json" with { type: "json" };
+import adverbs from "./data/adverbs.json" with { type: "json" };
+import functionWords from "./data/function-words.json" with { type: "json" };
 import nouns from "./data/nouns.json" with { type: "json" };
 import verbs from "./data/verbs.json" with { type: "json" };
-import gentext, { MAX_NOUNS, MAX_VERBS, MAX_WORDS } from "./index.js";
+import gentext, { MAX_ALL_WORDS, MAX_NOUNS, MAX_VERBS, MAX_WORDS } from "./index.js";
 
 const nounSet = new Set<string>(nouns);
 const verbSet = new Set<string>(verbs);
@@ -178,5 +181,32 @@ describe("dictionary", () => {
     for (const word of ["shit", "asshole", "marijuana", "cocaine", "faggot"]) {
       expect(allWords).not.toContain(word);
     }
+  });
+});
+
+describe("type all", () => {
+  const everyWord = [...nouns, ...verbs, ...adjectives, ...adverbs, ...functionWords];
+
+  it("can return every word exactly once", () => {
+    const words = gentext({ type: "all", numberOfWords: MAX_ALL_WORDS + 100 }).split(" ");
+
+    expect(words).toHaveLength(MAX_ALL_WORDS);
+    expect([...words].sort()).toEqual([...everyWord].sort());
+    expect(new Set(everyWord).size).toBe(MAX_ALL_WORDS);
+  });
+
+  it("starts with the most frequent words of every type", () => {
+    const words = gentext({ type: "all", numberOfWords: 400 }).split(" ");
+
+    for (const word of ["the", "with", "good", "time", "go", "really"]) {
+      expect(words).toContain(word);
+    }
+  });
+
+  it("keeps the number of words when some are excluded", () => {
+    const words = gentext({ type: "all", numberOfWords: 25, excludeWords: ["the", "and"] });
+
+    expect(words.split(" ")).toHaveLength(25);
+    expect(words.split(" ")).not.toContain("the");
   });
 });

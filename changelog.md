@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.0] - 2026-12-31
+
+### Features
+
+- `type: "all"` mixes nouns and verbs with adjectives, adverbs and function words, the way they mix in real texts
+- `MAX_ALL_WORDS` is the size of this dictionary
+
+The default type is still `"nouns-and-verbs"`.
+
 ## [1.3.0] - 2026-12-30
 
 ### Changed

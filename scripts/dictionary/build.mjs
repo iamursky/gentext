@@ -1,5 +1,5 @@
 /**
- * Rebuilds src/data/nouns.json and src/data/verbs.json from open data.
+ * Rebuilds the word lists in src/data from open data.
  *
  * Usage: npm run build:dictionary
  *
@@ -18,6 +18,8 @@ import wordlist from "wordlist-english";
 
 const NOUN_COUNT = 6000;
 const VERB_COUNT = 2000;
+const ADJECTIVE_COUNT = 2000;
+const ADVERB_COUNT = 500;
 
 /* Books printed before this year are ignored, so the words are current. */
 const FROM_YEAR = 2000;
@@ -28,6 +30,10 @@ const MIN_COUNT = 200;
 /* A word stays only if it is a noun or a verb in at least this share of its
  * uses. This drops words like "good" or "last". */
 const MIN_NOUN_VERB_SHARE = 0.1;
+
+/* The same for adjectives and adverbs. It is higher, because WordNet lists many
+ * verb forms as adjectives. */
+const MIN_MODIFIER_SHARE = 0.3;
 
 /* If the singular is a smaller share of a noun than this, the plural is a word
  * of its own: "species" does not make "specie" common. */
@@ -85,8 +91,36 @@ const unknown = [...excluded].filter((word) => !known.has(word));
 if (unknown.length > 0)
   throw new Error(`Not in WordNet, check exclude.json: ${unknown.join(", ")}`);
 
-write("nouns", kept.filter(({ pos }) => pos === "noun").slice(0, NOUN_COUNT));
-write("verbs", kept.filter(({ pos }) => pos === "verb").slice(0, VERB_COUNT));
+const nouns = kept.filter(({ pos }) => pos === "noun").slice(0, NOUN_COUNT);
+const verbs = kept.filter(({ pos }) => pos === "verb").slice(0, VERB_COUNT);
+const taken = new Set([...nouns, ...verbs].map(({ word }) => word));
+
+const functionWords = Object.values(readJson(path.join(here, "function-words.json")))
+  .flat()
+  .filter((word) => !taken.has(word))
+  .map((word) => ({ word, frequency: frequency([word], ...POS_TAGS) }))
+  .sort(byFrequency);
+
+for (const { word } of functionWords) taken.add(word);
+
+const modifiers = rankModifiers();
+const adjectives = modifiers.filter(({ pos }) => pos === "adjective").slice(0, ADJECTIVE_COUNT);
+const adverbs = modifiers.filter(({ pos }) => pos === "adverb").slice(0, ADVERB_COUNT);
+
+const lists = { nouns, verbs, adjectives, adverbs, "function-words": functionWords };
+
+for (const [name, items] of Object.entries(lists)) write(name, items);
+
+/* One letter per word shows how the lists mix by frequency: noun, verb,
+ * adjective, adverb (d) or function word. */
+const letters = { nouns: "n", verbs: "v", adjectives: "a", adverbs: "d", "function-words": "f" };
+const order = Object.entries(lists)
+  .flatMap(([name, items]) => items.map((item) => ({ ...item, letter: letters[name] })))
+  .sort(byFrequency)
+  .map(({ letter }) => letter)
+  .join("");
+
+fs.writeFileSync(path.join(root, "src/data/order.json"), JSON.stringify(order) + "\n");
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -206,7 +240,32 @@ function rankLemmas() {
     lemmas.push({ word, pos, nounForms, verbForms, frequency: nounFrequency + verbFrequency });
   }
 
-  return lemmas.sort((a, b) => b.frequency - a.frequency || (a.word < b.word ? -1 : 1));
+  return lemmas.sort(byFrequency);
+}
+
+/** Adjectives and adverbs that are not in the other lists. */
+function rankModifiers() {
+  const items = [];
+
+  for (const [word, entry] of Object.entries(entries)) {
+    if (!/^[a-z]{2,}$/.test(word)) continue;
+    if (!scowl.has(word) || excluded.has(word) || taken.has(word)) continue;
+
+    const adjective = "a" in entry || "s" in entry ? frequency([word], "ADJ") : 0;
+    const adverb = "r" in entry ? frequency([word], "ADV") : 0;
+
+    if ((adjective + adverb) / frequency([word], ...POS_TAGS) < MIN_MODIFIER_SHARE) continue;
+
+    const pos = adjective >= adverb ? "adjective" : "adverb";
+
+    items.push({ word, pos, frequency: adjective + adverb });
+  }
+
+  return items.sort(byFrequency);
+}
+
+function byFrequency(a, b) {
+  return b.frequency - a.frequency || (a.word < b.word ? -1 : 1);
 }
 
 /** WordNet lists some plurals and past forms as separate words: "eyes", "felt". */
@@ -248,11 +307,13 @@ function nounLemmaFrequency(word, forms) {
 }
 
 /** Uses per million words: geometric mean, so a word must be common in both corpora. */
-function frequency(forms, tag) {
+function frequency(forms, ...tags) {
   const perMillion = corpora.map(({ counts, total }) => {
     let count = 0;
 
-    for (const form of new Set(forms)) count += counts.get(`${form}_${tag}`) ?? 0;
+    for (const form of new Set(forms)) {
+      for (const tag of tags) count += counts.get(`${form}_${tag}`) ?? 0;
+    }
 
     return (count / total) * 1e6;
   });

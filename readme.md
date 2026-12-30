@@ -1,6 +1,6 @@
 # gentext
 
-Generates random English words ranked by real-world frequency from a one-billion-word corpus. Useful for typing practice, placeholder content, and testing.
+Generates random English words ranked by how often they appear in books since 2000. Useful for typing practice, placeholder content, and testing.
 
 ## Install
 
@@ -52,9 +52,9 @@ The built-in dictionaries contain a finite number of words:
 
 | Constant    | Value | Available when `type` is |
 | ----------- | ----- | ------------------------ |
-| `MAX_NOUNS` | 2 886 | `"nouns"`                |
-| `MAX_VERBS` | 609   | `"verbs"`                |
-| `MAX_WORDS` | 3 495 | `"nouns-and-verbs"`      |
+| `MAX_NOUNS` | 6 000 | `"nouns"`                |
+| `MAX_VERBS` | 2 000 | `"verbs"`                |
+| `MAX_WORDS` | 8 000 | `"nouns-and-verbs"`      |
 
 If `numberOfWords` exceeds the available pool, the output is silently capped at the pool size. You can import the constants to check or enforce limits in your own code:
 
@@ -64,8 +64,18 @@ import gentext, { MAX_NOUNS, MAX_VERBS, MAX_WORDS } from "gentext";
 
 ## Data source
 
-Word lists are derived from [wordfrequency.info](https://www.wordfrequency.info/), based on the one-billion-word Corpus of Contemporary American English (COCA) — the only corpus of English that is large, up-to-date, and balanced between many genres.
+The dictionary is built from open data only:
+
+- **Frequency and part of speech:** [Google Books Ngram Viewer](https://books.google.com/ngrams), American English and English Fiction, books from 2000 to 2019. A word ranks high only if it is common in both.
+- **List of nouns and verbs:** [Open English WordNet](https://en-word.net/) 2025.
+- **Spelling:** [SCOWL](http://wordlist.aspell.net/) up to level 60, American English.
+
+Each word is in its base form and belongs to one list only, the one it is used in more often. Profanity, slurs and other words that do not fit a practice text are listed in [`exclude.json`](scripts/dictionary/exclude.json).
+
+To rebuild the dictionary, run `npm run build:dictionary`. The first run streams about 5.5 GB.
 
 ## License
 
 [MIT](license)
+
+The licenses of the dictionary sources are in [third-party-notices.md](third-party-notices.md).

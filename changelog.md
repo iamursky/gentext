@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.3.0] - 2026-12-30
+
+### Changed
+
+- New dictionary: 6000 nouns and 2000 verbs instead of 2886 and 609. The old lists came from a free sample with every tenth word of the source, so common words like "people", "time" and "house" were missing
+- Words are ranked by frequency in books since 2000, from Google Books Ngrams
+- Profanity, slurs and drug names are removed
+- A word is in one list only, so a text no longer repeats it
+
+`frequencyThreshold` is relative to the dictionary size, so the same value now gives a larger pool of more common words.
+
 ## [1.2.0] - 2026-04-05
 
 ### Features

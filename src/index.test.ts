@@ -155,3 +155,28 @@ describe("randomness", () => {
     expect(new Set(words).size).toBe(25);
   });
 });
+
+describe("dictionary", () => {
+  it("ranks everyday words among the most common", () => {
+    const topNouns = nouns.slice(0, 200);
+    const topVerbs = verbs.slice(0, 200);
+
+    for (const word of ["people", "time", "house", "day", "water"])
+      expect(topNouns).toContain(word);
+    for (const word of ["go", "make", "know", "take", "think"]) expect(topVerbs).toContain(word);
+  });
+
+  it("has only lowercase words of two or more letters", () => {
+    expect([...allWords].filter((word) => !/^[a-z]{2,}$/.test(word))).toEqual([]);
+  });
+
+  it("has no repeated words within or between lists", () => {
+    expect(allWords.size).toBe(MAX_WORDS);
+  });
+
+  it("has no profanity, slurs or drug names", () => {
+    for (const word of ["shit", "asshole", "marijuana", "cocaine", "faggot"]) {
+      expect(allWords).not.toContain(word);
+    }
+  });
+});
